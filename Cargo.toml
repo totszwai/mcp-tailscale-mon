@@ -1,0 +1,12 @@
+[package]
+name = "mcp-tailscale-mon"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+rmcp = { version = "3.13.0", features = ["server", "transport-io", "macros", "schemars"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"

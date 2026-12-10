@@ -1,0 +1,12 @@
+# Copy to config.toml (next to the exe, or in the working directory). All keys are optional.
+# Environment variables TAILSCALE_PATH and TAILSCALE_AUTOSTART win over this file.
+
+# Path to the tailscale CLI, or the folder that contains it.
+# Leave unset to search PATH, then the OS defaults:
+#   Windows  C:\Program Files\Tailscale\tailscale.exe, C:\Program Files (x86)\Tailscale\tailscale.exe
+#   macOS    /Applications/Tailscale.app/Contents/MacOS/Tailscale
+#   Linux    /usr/bin/tailscale, /usr/local/bin/tailscale
+# path = "C:/Program Files/Tailscale/tailscale.exe"
+
+# Start Tailscale when this server starts, if it is installed but not running or not connected.
+autostart = false
