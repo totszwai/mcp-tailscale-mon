@@ -605,7 +605,9 @@ impl<R: Runner> Monitor<R> {
         if status.connected {
             return connected_report(status, steps);
         }
-        let text = out.combined().to_ascii_lowercase();
+        let output = out.combined();
+        let text = format!("{output} {}", status.backend_state.as_deref().unwrap_or(""))
+            .to_ascii_lowercase();
         let denied = text.contains("access denied")
             || text.contains("permission denied")
             || text.contains("operation not permitted");
@@ -619,7 +621,17 @@ impl<R: Runner> Monitor<R> {
             } else if denied {
                 "`tailscale up` needs administrator rights on this machine.".into()
             } else {
-                format!("`tailscale up` did not connect. {}", out.combined())
+                let mut m = format!(
+                    "`tailscale up` did not connect (backend state: {}).",
+                    status.backend_state.as_deref().unwrap_or("unknown")
+                );
+                if !output.is_empty() {
+                    m.push_str(&format!(" Output: {output}"));
+                }
+                if let Some(h) = start_hint(&text, status.backend_state.as_deref()) {
+                    m.push_str(&format!(" Hint: {h}"));
+                }
+                m
             },
             auth_url: url.or(status.auth_url.clone()),
             status,
@@ -878,6 +890,20 @@ impl<R: Runner> Monitor<R> {
                 message: e,
             },
         }
+    }
+}
+
+/// Short advice when Tailscale's output or backend state points at a known cause.
+fn start_hint(text: &str, state: Option<&str>) -> Option<&'static str> {
+    let mentions_gui = ["tailscale-ipn", "gui", "tray"]
+        .iter()
+        .any(|k| text.contains(k));
+    if state == Some("NeedsLogin") || text.contains("logged out") || text.contains("log in") {
+        Some("sign in to Tailscale.")
+    } else if cfg!(windows) && (state == Some("NoState") || mentions_gui) {
+        Some("start the Tailscale tray app and sign in.")
+    } else {
+        None
     }
 }
 
@@ -1319,5 +1345,33 @@ mod tests {
             Some("https://login.tailscale.com/a/xyz")
         );
         assert!(r.message.contains("log in"));
+    }
+
+    #[tokio::test]
+    async fn start_reports_up_output_backend_state_and_hint() {
+        let stopped = r#"{"BackendState":"NoState"}"#;
+        let (f, _) = fake(vec![
+            ("version", out(0, "1.80.0\n", "")),
+            ("status --json", out(0, stopped, "")),
+            ("up --timeout=20s", out(1, "", "")),
+        ]);
+        let r = Monitor::new(f, Some(fake_bin())).start().await;
+        assert!(!r.ok);
+        assert!(
+            r.message
+                .starts_with("`tailscale up` did not connect (backend state: NoState).")
+        );
+        if cfg!(windows) {
+            assert!(r.message.contains("Hint: start the Tailscale tray app"));
+        }
+
+        let (f, _) = fake(vec![
+            ("version", out(0, "1.80.0\n", "")),
+            ("status --json", out(0, stopped, "")),
+            ("up --timeout=20s", out(1, "", "some tailscale error\n")),
+        ]);
+        let r = Monitor::new(f, Some(fake_bin())).start().await;
+        assert!(r.message.contains("Output: some tailscale error"));
+        assert!(r.steps.iter().any(|s| s.contains("some tailscale error")));
     }
 }

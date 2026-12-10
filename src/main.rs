@@ -103,6 +103,9 @@ async fn main() -> anyhow::Result<()> {
         tokio::spawn(async move {
             let report = m.start().await;
             eprintln!("mcp-tailscale-mon: autostart: {}", report.message);
+            for step in &report.steps {
+                eprintln!("mcp-tailscale-mon: autostart step: {step}");
+            }
         });
     }
     let server = Server::from_arc(monitor)
